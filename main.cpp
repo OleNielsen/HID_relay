@@ -1,6 +1,7 @@
 #include <iostream>
 #include <cstdlib>
 #include <cstring>
+#include <cctype>
 #include <vector>
 #include <thread>
 #include <chrono>
@@ -93,6 +94,16 @@ int main(int argc, char** argv)
 #ifdef _WIN32
     auto make_event_name = [&](const DeviceAction &a)->std::string {
         std::string base = "HID_relay_";
+        if (a.dev_index > 0) base += std::string("IDX") + std::to_string(a.dev_index);
+        else {
+            base += "SER_";
+            for (char c : a.serial) base += (isalnum((unsigned char)c) ? c : '_');
+        }
+        base += std::string("_CH") + std::to_string(a.channel);
+        return base;
+    };
+    auto make_map_name = [&](const DeviceAction &a)->std::string {
+        std::string base = "HID_relay_map_";
         if (a.dev_index > 0) base += std::string("IDX") + std::to_string(a.dev_index);
         else {
             base += "SER_";
@@ -305,6 +316,18 @@ int main(int argc, char** argv)
             bool renewed = false;
             for (const auto &act : actions) {
                 if (act.mode == 0 && act.seconds > 0) {
+                    std::string mapName = make_map_name(act);
+                    HANDLE hMap = OpenFileMappingA(FILE_MAP_WRITE, FALSE, mapName.c_str());
+                    if (hMap) {
+                        LPVOID pv = MapViewOfFile(hMap, FILE_MAP_WRITE, 0, 0, sizeof(DWORD));
+                        if (pv) {
+                            DWORD newSec = (DWORD)act.seconds;
+                            memcpy(pv, &newSec, sizeof(DWORD));
+                            UnmapViewOfFile(pv);
+                        }
+                        CloseHandle(hMap);
+                    }
+
                     std::string evt = make_event_name(act);
                     HANDLE hEvt = OpenEventA(EVENT_MODIFY_STATE, FALSE, evt.c_str());
                     if (hEvt) {
@@ -423,8 +446,19 @@ int main(int argc, char** argv)
                     if (rc != 0) std::cerr << "usb_relay_device_open_one_relay_channel returned: " << rc << std::endl;
                     if (act.seconds > 0) {
 #ifdef _WIN32
-                        // Create/open a named event so other invocations can 'renew' this timer.
+                        // Create/open a named event and a mapping so other invocations can 'renew' this timer
                         std::string evt = make_event_name(act);
+                        std::string mapName = make_map_name(act);
+                        HANDLE hMap = CreateFileMappingA(INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE, 0, sizeof(DWORD), mapName.c_str());
+                        if (hMap) {
+                            LPVOID pv = MapViewOfFile(hMap, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(DWORD));
+                            if (pv) {
+                                DWORD init = (DWORD)act.seconds;
+                                memcpy(pv, &init, sizeof(DWORD));
+                                UnmapViewOfFile(pv);
+                            }
+                        }
+
                         HANDLE hEvt = CreateEventA(NULL, FALSE, FALSE, evt.c_str());
                         if (!hEvt) {
                             // fallback to sleep
@@ -434,8 +468,21 @@ int main(int argc, char** argv)
                             while (remaining > 0) {
                                 DWORD w = WaitForSingleObject(hEvt, remaining);
                                 if (w == WAIT_OBJECT_0) {
-                                    // renewed: reset remaining to full duration
-                                    remaining = act.seconds * 1000;
+                                    // signaled: read mapping to get the new timeout (if present) and apply it
+                                    HANDLE hMapR = OpenFileMappingA(FILE_MAP_READ, FALSE, mapName.c_str());
+                                    if (hMapR) {
+                                        LPVOID pv2 = MapViewOfFile(hMapR, FILE_MAP_READ, 0, 0, sizeof(DWORD));
+                                        if (pv2) {
+                                            DWORD newSec = 0;
+                                            memcpy(&newSec, pv2, sizeof(DWORD));
+                                            if (newSec > 0) remaining = (int)newSec * 1000;
+                                            UnmapViewOfFile(pv2);
+                                        }
+                                        CloseHandle(hMapR);
+                                    } else {
+                                        // No mapping; reset to original duration
+                                        remaining = act.seconds * 1000;
+                                    }
                                     continue;
                                 } else if (w == WAIT_TIMEOUT) {
                                     break; // timer expired
@@ -446,6 +493,7 @@ int main(int argc, char** argv)
                             }
                             CloseHandle(hEvt);
                         }
+                        if (hMap) CloseHandle(hMap);
 #else
                         std::this_thread::sleep_for(std::chrono::seconds(act.seconds));
 #endif
