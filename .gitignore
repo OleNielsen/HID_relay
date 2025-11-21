@@ -1,27 +1,51 @@
 # Ignore common build and IDE artifacts
+# Build directories
 /build/
+/build/**
+
+# CMake files
 /CMakeFiles/
 /CMakeCache.txt
-/Makefile
-/*.vcxproj*
-/*.sln
-/.vs/
+/cmake_install.cmake
+/CMakeLists.txt.user
+
+# Visual Studio / MSBuild
+*.sln
+*.vcxproj*
+*.vcxproj.filters
+*.vcxproj.user
+*.suo
 *.user
-*.filters
+*.vcxproj.*.user
+*.tlog
+*.lastbuildstate
+
+# Common build output
+/bin/
+/obj/
+/Release/
+/Debug/
+/RelWithDebInfo/
+/MinSizeRel/
 *.obj
 *.o
+*.lib
 *.exe
 *.dll
 *.pdb
 *.ilk
 *.idb
-*.log
-/*.zip
 
-# Ignore Visual Studio Code workspace settings
+# IDEs
+/.vs/
 .vscode/
+.idea/
 
-# Ignore temporary files
-*~
+# Logs and temp files
+*.log
 *.tmp
+*~
 .DS_Store
+
+# Archives
+*.zip

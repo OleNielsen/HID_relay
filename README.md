@@ -90,4 +90,14 @@ This will copy the specified DLL into the final executable directory so the
 program can load it at runtime. If you also have an import library (`.lib`),
 point CMake to it with `-DUSB_RELAY_LIB="path/to/usb_relay_device.lib"` so
 the build links against it.
+ 
+Repository note
+---------------
+Build artifacts (the `build/` directory and generated binaries) are not tracked
+in this repository. Recreate build outputs using the CMake steps shown above.
+This keeps the source tree clean and avoids committing machine-specific files.
+
+If you need to produce release binaries, create a release branch or tag and
+attach build artifacts separately rather than committing them to the main
+source tree.
 
