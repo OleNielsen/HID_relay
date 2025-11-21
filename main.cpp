@@ -89,6 +89,20 @@ int main(int argc, char** argv)
     struct DeviceAction { int dev_index; std::string serial; int channel; int seconds; int mode; /*0=timed,1=on,2=off*/ };
     std::vector<DeviceAction> actions;
 
+    // Helper to create a named event string for renew semantics
+#ifdef _WIN32
+    auto make_event_name = [&](const DeviceAction &a)->std::string {
+        std::string base = "HID_relay_";
+        if (a.dev_index > 0) base += std::string("IDX") + std::to_string(a.dev_index);
+        else {
+            base += "SER_";
+            for (char c : a.serial) base += (isalnum((unsigned char)c) ? c : '_');
+        }
+        base += std::string("_CH") + std::to_string(a.channel);
+        return base;
+    };
+#endif
+
     // selected_channel removed — use positional args instead
     bool has_action = false; // whether a concrete action was requested (-c, -a, or --device)
 
@@ -286,6 +300,27 @@ int main(int argc, char** argv)
             }
 
             std::vector<std::string> childArgs;
+#ifdef _WIN32
+            // Try to renew any existing background timers instead of spawning a new child.
+            bool renewed = false;
+            for (const auto &act : actions) {
+                if (act.mode == 0 && act.seconds > 0) {
+                    std::string evt = make_event_name(act);
+                    HANDLE hEvt = OpenEventA(EVENT_MODIFY_STATE, FALSE, evt.c_str());
+                    if (hEvt) {
+                        SetEvent(hEvt);
+                        CloseHandle(hEvt);
+                        renewed = true;
+                    }
+                }
+            }
+            if (renewed) {
+                std::cout << "Renewed existing background timer(s)." << std::endl;
+                usb_relay_device_free_enumerate(list);
+                usb_relay_exit();
+                return 0;
+            }
+#endif
             for (const auto &act : actions) {
                 if (act.dev_index > 0) childArgs.push_back(std::to_string(act.dev_index));
                 else childArgs.push_back(act.serial);
@@ -386,7 +421,35 @@ int main(int argc, char** argv)
                 if (!dry_run) {
                     int rc = usb_relay_device_open_one_relay_channel(h, act.channel);
                     if (rc != 0) std::cerr << "usb_relay_device_open_one_relay_channel returned: " << rc << std::endl;
-                    if (act.seconds > 0) std::this_thread::sleep_for(std::chrono::seconds(act.seconds));
+                    if (act.seconds > 0) {
+#ifdef _WIN32
+                        // Create/open a named event so other invocations can 'renew' this timer.
+                        std::string evt = make_event_name(act);
+                        HANDLE hEvt = CreateEventA(NULL, FALSE, FALSE, evt.c_str());
+                        if (!hEvt) {
+                            // fallback to sleep
+                            std::this_thread::sleep_for(std::chrono::seconds(act.seconds));
+                        } else {
+                            int remaining = act.seconds * 1000;
+                            while (remaining > 0) {
+                                DWORD w = WaitForSingleObject(hEvt, remaining);
+                                if (w == WAIT_OBJECT_0) {
+                                    // renewed: reset remaining to full duration
+                                    remaining = act.seconds * 1000;
+                                    continue;
+                                } else if (w == WAIT_TIMEOUT) {
+                                    break; // timer expired
+                                } else {
+                                    // error, bail out of wait
+                                    break;
+                                }
+                            }
+                            CloseHandle(hEvt);
+                        }
+#else
+                        std::this_thread::sleep_for(std::chrono::seconds(act.seconds));
+#endif
+                    }
                     rc = usb_relay_device_close_one_relay_channel(h, act.channel);
                     if (rc != 0) std::cerr << "usb_relay_device_close_one_relay_channel returned: " << rc << std::endl;
                 }
