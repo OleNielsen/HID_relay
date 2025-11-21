@@ -1,4 +1,0 @@
-D:/Source/C++/HID_relay/build/CMakeFiles/HID_relay.dir
-D:/Source/C++/HID_relay/build/CMakeFiles/dll_probe.dir
-D:/Source/C++/HID_relay/build/CMakeFiles/ALL_BUILD.dir
-D:/Source/C++/HID_relay/build/CMakeFiles/ZERO_CHECK.dir

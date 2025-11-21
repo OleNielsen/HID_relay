@@ -1,0 +1,27 @@
+# Ignore common build and IDE artifacts
+/build/
+/CMakeFiles/
+/CMakeCache.txt
+/Makefile
+/*.vcxproj*
+/*.sln
+/.vs/
+*.user
+*.filters
+*.obj
+*.o
+*.exe
+*.dll
+*.pdb
+*.ilk
+*.idb
+*.log
+/*.zip
+
+# Ignore Visual Studio Code workspace settings
+.vscode/
+
+# Ignore temporary files
+*~
+*.tmp
+.DS_Store
