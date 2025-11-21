@@ -314,6 +314,7 @@ int main(int argc, char** argv)
 #ifdef _WIN32
             // Try to renew any existing background timers instead of spawning a new child.
             bool renewed = false;
+            std::vector<std::string> renewed_msgs;
             for (const auto &act : actions) {
                 if (act.mode == 0 && act.seconds > 0) {
                     std::string mapName = make_map_name(act);
@@ -334,11 +335,18 @@ int main(int argc, char** argv)
                         SetEvent(hEvt);
                         CloseHandle(hEvt);
                         renewed = true;
+                        // prepare a human-readable description for logging
+                        std::string id;
+                        if (act.dev_index > 0) id = std::string("index ") + std::to_string(act.dev_index);
+                        else id = std::string("serial '") + act.serial + "'";
+                        std::string msg = id + std::string(" channel ") + std::to_string(act.channel) + std::string(" -> ") + format_duration(act.seconds);
+                        renewed_msgs.push_back(msg);
                     }
                 }
             }
             if (renewed) {
-                std::cout << "Renewed existing background timer(s)." << std::endl;
+                std::cout << "Renewed existing background timer(s):" << std::endl;
+                for (const auto &m : renewed_msgs) std::cout << " - " << m << std::endl;
                 usb_relay_device_free_enumerate(list);
                 usb_relay_exit();
                 return 0;
@@ -473,11 +481,16 @@ int main(int argc, char** argv)
                                     if (hMapR) {
                                         LPVOID pv2 = MapViewOfFile(hMapR, FILE_MAP_READ, 0, 0, sizeof(DWORD));
                                         if (pv2) {
-                                            DWORD newSec = 0;
-                                            memcpy(&newSec, pv2, sizeof(DWORD));
-                                            if (newSec > 0) remaining = (int)newSec * 1000;
-                                            UnmapViewOfFile(pv2);
-                                        }
+                                                DWORD newSec = 0;
+                                                memcpy(&newSec, pv2, sizeof(DWORD));
+                                                if (newSec > 0) remaining = (int)newSec * 1000;
+                                                // log the renewal with a friendly identifier
+                                                std::string id;
+                                                if (act.dev_index > 0) id = std::string("index ") + std::to_string(act.dev_index);
+                                                else id = std::string("serial '") + act.serial + "'";
+                                                std::cout << "Timer renewed for device " << id << " channel " << act.channel << " to " << format_duration((int)newSec) << std::endl;
+                                                UnmapViewOfFile(pv2);
+                                            }
                                         CloseHandle(hMapR);
                                     } else {
                                         // No mapping; reset to original duration
