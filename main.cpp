@@ -253,26 +253,28 @@ int main(int argc, char** argv)
             // Validate that all referenced devices (by index or serial) exist
             int device_count = 0;
             for (pusb_relay_device_info_t it = list; it; it = it->next) ++device_count;
-            bool invalid_target = false;
+            std::vector<std::string> errors;
             for (const auto &act : actions) {
                 if (act.dev_index > 0) {
                     if (act.dev_index > device_count) {
-                        std::cerr << "Invalid device index: " << act.dev_index << " (only " << device_count << " devices found)" << std::endl;
-                        invalid_target = true; break;
+                        errors.push_back(std::string("Invalid device index: ") + std::to_string(act.dev_index) + " (only " + std::to_string(device_count) + " devices found)");
                     }
                 } else if (!act.serial.empty()) {
                     bool found = false;
                     for (pusb_relay_device_info_t it = list; it; it = it->next) {
                         if (it->serial_number && _stricmp(it->serial_number, act.serial.c_str()) == 0) { found = true; break; }
                     }
-                    if (!found) { std::cerr << "No device with serial '" << act.serial << "' found." << std::endl; invalid_target = true; break; }
+                    if (!found) {
+                        errors.push_back(std::string("No device with serial '") + act.serial + "' found.");
+                    }
                 } else {
-                    std::cerr << "Invalid action: no device specified." << std::endl;
-                    invalid_target = true; break;
+                    errors.push_back(std::string("Invalid action: no device specified."));
                 }
             }
-            if (invalid_target) {
-                std::cerr << "Aborting: invalid target(s) - not starting background child." << std::endl;
+            if (!errors.empty()) {
+                std::cerr << "Invalid target(s) detected:\n";
+                for (const auto &e : errors) std::cerr << " - " << e << std::endl;
+                std::cerr << "Use --list to enumerate available devices and try again.\n";
                 usb_relay_device_free_enumerate(list);
                 usb_relay_exit();
                 return 1;
