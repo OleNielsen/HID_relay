@@ -274,7 +274,12 @@ int main(int argc, char** argv)
             if (!errors.empty()) {
                 std::cerr << "Invalid target(s) detected:\n";
                 for (const auto &e : errors) std::cerr << " - " << e << std::endl;
-                std::cerr << "Use --list to enumerate available devices and try again.\n";
+                std::cerr << "\nDetected devices:" << std::endl;
+                int _idx_tmp = 1;
+                for (pusb_relay_device_info_t it = list; it; it = it->next, ++_idx_tmp) {
+                    std::cerr << "  [" << _idx_tmp << "] serial=" << (it->serial_number?it->serial_number:"(null)") << std::endl;
+                }
+                std::cerr << "\nUse --list to enumerate available devices and try again." << std::endl;
                 usb_relay_device_free_enumerate(list);
                 usb_relay_exit();
                 return 1;
