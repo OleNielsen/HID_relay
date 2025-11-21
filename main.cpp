@@ -250,6 +250,34 @@ int main(int argc, char** argv)
                 // No timed actions: background is unnecessary — inform the user and run in-process.
                 std::cout << "Note: --background ignored for ON/OFF-only actions (no timers); running in-process." << std::endl;
             } else {
+            // Validate that all referenced devices (by index or serial) exist
+            int device_count = 0;
+            for (pusb_relay_device_info_t it = list; it; it = it->next) ++device_count;
+            bool invalid_target = false;
+            for (const auto &act : actions) {
+                if (act.dev_index > 0) {
+                    if (act.dev_index > device_count) {
+                        std::cerr << "Invalid device index: " << act.dev_index << " (only " << device_count << " devices found)" << std::endl;
+                        invalid_target = true; break;
+                    }
+                } else if (!act.serial.empty()) {
+                    bool found = false;
+                    for (pusb_relay_device_info_t it = list; it; it = it->next) {
+                        if (it->serial_number && _stricmp(it->serial_number, act.serial.c_str()) == 0) { found = true; break; }
+                    }
+                    if (!found) { std::cerr << "No device with serial '" << act.serial << "' found." << std::endl; invalid_target = true; break; }
+                } else {
+                    std::cerr << "Invalid action: no device specified." << std::endl;
+                    invalid_target = true; break;
+                }
+            }
+            if (invalid_target) {
+                std::cerr << "Aborting: invalid target(s) - not starting background child." << std::endl;
+                usb_relay_device_free_enumerate(list);
+                usb_relay_exit();
+                return 1;
+            }
+
             std::vector<std::string> childArgs;
             for (const auto &act : actions) {
                 if (act.dev_index > 0) childArgs.push_back(std::to_string(act.dev_index));
