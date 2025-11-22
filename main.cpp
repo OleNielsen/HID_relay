@@ -9,6 +9,10 @@
 #include <filesystem>
 #ifdef _WIN32
 #include <windows.h>
+// Link with Version.lib for GetFileVersionInfo* and VerQueryValue
+#ifdef _MSC_VER
+#pragma comment(lib, "Version.lib")
+#endif
 #endif
 #include "usb_relay_device.h"
 
@@ -47,6 +51,9 @@ static const int HID_RELAY_VER_MAJOR = 0;
 static const int HID_RELAY_VER_MINOR = 1;
 static const int HID_RELAY_VER_PATCH = 0;
 static const std::string HID_RELAY_VERSION = std::to_string(HID_RELAY_VER_MAJOR) + "." + std::to_string(HID_RELAY_VER_MINOR) + "." + std::to_string(HID_RELAY_VER_PATCH);
+// Author credit for the USB relay DLL vendor
+static const std::string USB_RELAY_DLL_AUTHOR = "pavel-a";
+static const std::string USB_RELAY_DLL_AUTHOR_REPO = "https://github.com/pavel-a";
 
 // Try to find the vendor DLL next to the executable or in ../dll and read a suitable
 // author/company string from its version resource. Returns empty string when not found.
@@ -94,6 +101,14 @@ static std::string get_dll_author()
 
 static void print_help(const char *progname)
 {
+    // Version must be the first line in help text per user request
+    std::cout << "Version: " << HID_RELAY_VERSION << std::endl;
+    // Explicit author credit for the USB relay DLL vendor
+    std::cout << "USB relay DLL author: " << USB_RELAY_DLL_AUTHOR << " - " << USB_RELAY_DLL_AUTHOR_REPO << std::endl;
+    std::cout << std::endl;
+    std::cout << "HID_relay was coded exclusively by Visual Studio Code AI, - supervised by O. Nielsen." << std::endl;
+    std::cout << std::endl;
+
     std::cout << "Usage: " << progname << " [options]\n";
     std::cout << "Positional: " << progname << " <device> <channel> <ON|OFF|seconds>\n\n";
 
@@ -101,9 +116,6 @@ static void print_help(const char *progname)
     std::cout << "Note: this tool requires an explicit action." << std::endl;
     std::cout << "No-arg or missing-action invocations will display this help text and exit." << std::endl;
     std::cout << "\n";
-
-    // Program version
-    std::cout << "Version: " << HID_RELAY_VERSION << std::endl;
 
     // Try to show DLL author/vendor when available
 #ifdef _WIN32
@@ -137,6 +149,10 @@ static void print_help(const char *progname)
             }
             std::cout << std::endl;
             usb_relay_device_free_enumerate(list);
+            // Inform users that we cannot reliably detect how many relays are present on a board.
+            std::cout << "Note: This tool cannot determine the number of relay channels present on a device." << std::endl;
+            std::cout << "Please ensure you do not address a channel that does not exist on your hardware." << std::endl;
+            std::cout << std::endl;
         }
         usb_relay_exit();
     } else {
