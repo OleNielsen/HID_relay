@@ -9,10 +9,7 @@
 #include <filesystem>
 #ifdef _WIN32
 #include <windows.h>
-// Link with Version.lib for GetFileVersionInfo* and VerQueryValue
-#ifdef _MSC_VER
-#pragma comment(lib, "Version.lib")
-#endif
+#include <windows.h>
 #endif
 #include "usb_relay_device.h"
 
@@ -55,49 +52,7 @@ static const std::string HID_RELAY_VERSION = std::to_string(HID_RELAY_VER_MAJOR)
 static const std::string USB_RELAY_DLL_AUTHOR = "pavel-a";
 static const std::string USB_RELAY_DLL_AUTHOR_REPO = "https://github.com/pavel-a";
 
-// Try to find the vendor DLL next to the executable or in ../dll and read a suitable
-// author/company string from its version resource. Returns empty string when not found.
-#ifdef _WIN32
-static std::string get_dll_author()
-{
-    // Candidate paths: exe dir + "\\USB_RELAY_DEVICE.dll", exe dir + "\\..\\dll\\USB_RELAY_DEVICE.dll"
-    char modpath[MAX_PATH];
-    if (!GetModuleFileNameA(NULL, modpath, MAX_PATH)) return std::string();
-    std::string exePath(modpath);
-    std::filesystem::path p(exePath);
-    std::string candidate1 = (p.parent_path() / "USB_RELAY_DEVICE.dll").string();
-    std::string candidate2 = (p.parent_path() / ".." / "dll" / "USB_RELAY_DEVICE.dll").string();
-
-    std::string dllPath;
-    if (std::filesystem::exists(candidate1)) dllPath = candidate1;
-    else if (std::filesystem::exists(candidate2)) dllPath = candidate2;
-    else return std::string();
-
-    DWORD verSize = GetFileVersionInfoSizeA(dllPath.c_str(), NULL);
-    if (!verSize) return std::string();
-    std::vector<char> verBuf(verSize);
-    if (!GetFileVersionInfoA(dllPath.c_str(), 0, verSize, verBuf.data())) return std::string();
-
-    void *trans = nullptr; UINT transLen = 0;
-    if (!VerQueryValueA(verBuf.data(), "\\VarFileInfo\\Translation", &trans, &transLen)) return std::string();
-    if (transLen < 4) return std::string();
-    unsigned short lang = ((unsigned short*)trans)[0];
-    unsigned short codepage = ((unsigned short*)trans)[1];
-    char key[128];
-    std::string author;
-    // Try a few common fields
-    const char* candidates[] = {"CompanyName", "FileDescription", "ProductName", "LegalCopyright"};
-    for (const char* f : candidates) {
-        snprintf(key, sizeof(key), "\\StringFileInfo\\%04x%04x\\%s", lang, codepage, f);
-        void *val = nullptr; UINT valLen = 0;
-        if (VerQueryValueA(verBuf.data(), key, &val, &valLen) && val && valLen) {
-            author = std::string((char*)val);
-            if (!author.empty()) break;
-        }
-    }
-    return author;
-}
-#endif
+// (DLL author detection removed - explicit author credit is printed instead)
 
 static void print_help(const char *progname)
 {
@@ -117,15 +72,7 @@ static void print_help(const char *progname)
     std::cout << "No-arg or missing-action invocations will display this help text and exit." << std::endl;
     std::cout << "\n";
 
-    // Try to show DLL author/vendor when available
-#ifdef _WIN32
-    std::string dll_author;
-    try {
-        dll_author = get_dll_author();
-    } catch (...) { dll_author = std::string(); }
-    if (!dll_author.empty()) std::cout << "USB relay DLL: " << dll_author << std::endl;
-#endif
-
+    // (Explicit author credit printed above; DLL auto-detection removed)
     (void)0; // device enumeration moved to lower in help output
 
     std::cout << "Options:\n";
