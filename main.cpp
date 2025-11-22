@@ -46,6 +46,11 @@ static void print_help(const char *progname)
     std::cout << "Usage: " << progname << " [options]\n";
     std::cout << "Positional: " << progname << " <device> <channel> <ON|OFF|seconds>\n\n";
 
+    std::cout << "The third token may be the words 'ON' or 'OFF' to explicitly set state." << std::endl;
+    std::cout << "Note: this tool requires an explicit action." << std::endl;
+    std::cout << "No-arg or missing-action invocations will display this help text and exit." << std::endl;
+    std::cout << "\n";
+
     (void)0; // device enumeration moved to lower in help output
 
     std::cout << "Options:\n";
@@ -83,6 +88,7 @@ static void print_help(const char *progname)
     std::cout << "  " << progname << " --help\n";
     std::cout << "  " << progname << " 1 2 5            # device index 1, channel 2, 5 seconds\n";
     std::cout << "  " << progname << " QAAMZ 3 ON        # device serial QAAMZ, channel 3, turn ON\n";
+    std::cout << "  " << progname << " --background 1 2 10  # run device 1, channel 2 for 10s in background (detached)\n";
 }
 
 int main(int argc, char** argv)
