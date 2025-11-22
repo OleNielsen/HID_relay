@@ -60,10 +60,7 @@ static void print_help(const char *progname)
     std::cout << "  --dry-run         Print actions without toggling hardware\n";
     std::cout << "  --background      Spawn detached child to perform timed actions and exit immediately\n";
     std::cout << "\n";
-    std::cout << "The third token may be the words 'ON' or 'OFF' to explicitly set state.\n";
-    std::cout << "Note: this tool requires an explicit action.\n";
-    std::cout << "No-arg or missing-action invocations will display this help text and exit.\n";
-    std::cout << "\n";
+    
     // Enumerate devices live for the help output so the user can see indexes/serials.
     if (usb_relay_init() == 0) {
         pusb_relay_device_info_t list = usb_relay_device_enumerate();
